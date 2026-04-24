@@ -876,14 +876,14 @@ const DEFAULTS = {
     {id:'env5',name:'N/A',fill:1000,color:'#9b59b6'},
   ],
   funds: [
-    {id:'f1',name:'Car Tax',goal:2740,monthly:228,payDate:'2027-02-01',balance:573.22},
-    {id:'f2',name:'Oil Change',goal:1600,monthly:533,payDate:'2026-04-01',balance:3229.38},
-    {id:'f3',name:'Gas Check',goal:1800,monthly:300,payDate:null,balance:600},
-    {id:'f4',name:'Brake Pads',goal:2550,monthly:106,payDate:'2027-08-31',balance:850},
-    {id:'f5',name:'Phone Bill',goal:1890,monthly:158,payDate:'2026-03-31',balance:2048.31},
-    {id:'f6',name:'Contact Lens',goal:1600,monthly:533,payDate:'2026-04-01',balance:1600},
-    {id:'f7',name:'Car Depreciation',goal:90000,monthly:1000,payDate:null,balance:3500},
-    {id:'f8',name:'Car Tire',goal:18000,monthly:500,payDate:'2029-01-01',balance:2000},
+    {id:'f1',name:'Car Tax',goal:2740,monthly:228,months:12,balance:573.22},
+    {id:'f2',name:'Oil Change',goal:1600,monthly:533,months:3,balance:3229.38},
+    {id:'f3',name:'Gas Check',goal:1800,monthly:300,months:6,balance:600},
+    {id:'f4',name:'Brake Pads',goal:2550,monthly:106,months:24,balance:850},
+    {id:'f5',name:'Phone Bill',goal:1890,monthly:158,months:12,balance:2048.31},
+    {id:'f6',name:'Contact Lens',goal:1600,monthly:533,months:3,balance:1600},
+    {id:'f7',name:'Car Depreciation',goal:90000,monthly:1000,months:90,balance:3500},
+    {id:'f8',name:'Car Tire',goal:18000,monthly:500,months:36,balance:2000},
   ],
   income: [
     {id:'i1',name:'Salary',amount:25625},
@@ -1844,8 +1844,8 @@ function renderFunds(){
 
   document.getElementById('fundsList').innerHTML=S.funds.map(f=>{
     const bal=fundBal(f.id),pct=Math.min(100,bal/f.goal*100)
-    const moLeft=f.payDate?Math.max(0,Math.round((new Date(f.payDate)-new Date())/(1000*60*60*24*30.44))):null
-    const needed=moLeft&&moLeft>0?Math.max(0,(f.goal-bal)/moLeft):f.monthly
+    const moLeft=f.monthly>0?Math.max(0,Math.ceil((f.goal-bal)/f.monthly)):null
+    const needed=f.monthly||0
     const barCol=pct>=100?'var(--green)':pct>60?'var(--blue)':'var(--yellow)'
     const paid=isPaid(f.id,'fund_add')
     return `<div class="fund-badge">
@@ -1854,7 +1854,7 @@ function renderFunds(){
           <div class="paid-cb${paid?' paid':''}" style="margin-top:2px" onclick="toggleFundPaid('${f.id}',${f.monthly||0},'${f.name.replace(/'/g,"\\'")}')"></div>
           <div style="min-width:0">
             <div class="fund-name">${f.name}</div>
-            <div class="fund-goal">Goal ฿${fmt(f.goal)}${f.payDate?' · Pay '+new Date(f.payDate).toLocaleDateString('en-US',{month:'short',year:'numeric'}):''}</div>
+            <div class="fund-goal">Goal ฿${fmt(f.goal)}${f.months?' · '+f.months+' mo plan':''}</div>
           </div>
         </div>
         <div class="fund-bal">฿${fmt2(bal)}</div>
@@ -1862,7 +1862,7 @@ function renderFunds(){
       <div class="bar" style="height:8px;margin-bottom:6px"><div class="bar-fill" style="width:${pct}%;background:${barCol}"></div></div>
       <div class="fund-stats">
         <div><div class="sl">Progress</div><div class="sv" style="color:${barCol}">${pct.toFixed(0)}%</div></div>
-        <div><div class="sl">${moLeft!==null?'Months Left':'Ongoing'}</div><div class="sv">${moLeft!==null?moLeft:'∞'}</div></div>
+        <div><div class="sl">Mo. Left</div><div class="sv">${moLeft!==null?moLeft:'∞'}</div></div>
         <div><div class="sl">Save/mo</div><div class="sv y">฿${fmt(needed)}</div></div>
       </div>
       <div class="row-btns">
@@ -2619,21 +2619,21 @@ function renderFundEditor(){
         <div><label style="font-size:.68rem;color:var(--muted)">Monthly Save</label><input type="number" value="${f.monthly}" id="fm_${i}" class="fi"></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">
-        <div><label style="font-size:.68rem;color:var(--muted)">Pay Date</label><input type="date" value="${f.payDate||''}" id="fd_${i}" class="fi"></div>
+        <div><label style="font-size:.68rem;color:var(--muted)">Months to Pay</label><input type="number" min="0" placeholder="e.g. 12" value="${f.months||0}" id="fd_${i}" class="fi"></div>
         <div><label style="font-size:.68rem;color:var(--muted)">Starting Balance</label><input type="number" value="${f.balance||0}" id="fb_${i}" class="fi"></div>
       </div>
     </div>`).join('')+`
     <button onclick="addFund()" class="btn btn-blue" style="margin-bottom:10px">+ Add Fund</button>
     <button onclick="saveFunds()" class="btn-full">Save Funds</button>`
 }
-function addFund(){S.funds.push({id:'f'+uid(),name:'New Fund',goal:0,monthly:0,payDate:null,balance:0});renderFundEditor()}
+function addFund(){S.funds.push({id:'f'+uid(),name:'New Fund',goal:0,monthly:0,months:0,balance:0});renderFundEditor()}
 function rmFund(i){S.funds.splice(i,1);renderFundEditor()}
 function saveFunds(){
   S.funds.forEach((f,i)=>{
     f.name=document.getElementById('fn_'+i)?.value||f.name
     f.goal=+(document.getElementById('fg_'+i)?.value)||0
     f.monthly=+(document.getElementById('fm_'+i)?.value)||0
-    f.payDate=document.getElementById('fd_'+i)?.value||null
+    f.months=+(document.getElementById('fd_'+i)?.value)||0
     f.balance=+(document.getElementById('fb_'+i)?.value)||0
   })
   saveS();modalClose('editorOverlay');renderAll()
